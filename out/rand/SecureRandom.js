@@ -1,24 +1,30 @@
-import { incrCounter, initCounter, seedgen256 } from "../misc/misc.js";
+import { Uint8Array } from "../misc/intrinsics.js";
+import { seedgen256 } from "../misc/misc.js";
 import AES from "../utils/AES.js";
+import Counter from "../utils/Counter.js";
 import AbstractRandom from "./AbstractRandom.js";
 export default class SecureRandom extends AbstractRandom {
     #aes;
-    #index = 16;
-    #buffer = new Array(16).fill(0);
+    #buffer;
     #counter;
+    #seed;
+    #index = 16;
     get aes() {
         return this.#aes;
     }
     get seed() {
-        return this.#aes.key;
+        return this.#seed;
     }
     get counter() {
         return this.#counter;
     }
     constructor(seed, counter) {
         super();
-        this.#aes = new AES(seed ||= seedgen256());
-        this.#counter = initCounter(counter);
+        const _seed = Array.from(seed ||= seedgen256());
+        this.#aes = new AES(_seed);
+        this.#seed = _seed;
+        this.#buffer = new Uint8Array(16);
+        this.#counter = new Counter(counter);
     }
     rand() {
         const view = this.randBuf(new Array(4));
@@ -29,16 +35,16 @@ export default class SecureRandom extends AbstractRandom {
     }
     randBuf(buf) {
         const counter = this.#counter;
+        const buffer = this.#buffer;
         const length = buf.length;
         const aes = this.#aes;
-        let buffer = this.#buffer;
         let index = this.#index;
         let off = 0;
         while (off < length) {
             const avail = 16 - index;
             if (avail < 1) {
-                buffer = aes.encryptCTR(buffer, counter);
-                incrCounter(counter);
+                aes.encryptCTR(buffer, counter);
+                counter.increment();
                 index = 0;
                 continue;
             }
@@ -46,14 +52,12 @@ export default class SecureRandom extends AbstractRandom {
             for (let i = 0; i < bytes; i++)
                 buf[off++] = buffer[index++];
         }
-        this.#buffer = buffer;
         this.#index = index;
         return buf;
     }
     setSeed(seed) {
-        this.#aes = new AES(seed);
-    }
-    setCounter(counter) {
-        this.#counter = initCounter(counter);
+        const _seed = Array.from(seed);
+        this.#aes.setKey(_seed);
+        this.#seed = _seed;
     }
 }

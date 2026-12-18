@@ -24,6 +24,7 @@ import URL from "./utils/URL.js";
 import URLQueries from "./utils/URLQueries.js";
 import { cyrb128, hmac_sha1, hmac_sha256, sha1, sha256 } from "./utils/hashmisc.js";
 import Base58 from "./coder/Base58.js";
+import Counter from "./utils/Counter.js";
 
 const module: _NullProto<Omit<NettleWeb, "NettleWeb" | "loadModule" | "removeModule" | "activeModules">> = {
 	__proto__: null,
@@ -49,6 +50,7 @@ const module: _NullProto<Omit<NettleWeb, "NettleWeb" | "loadModule" | "removeMod
 	UTF32BE: UTF32BE,
 	UTF32LE: UTF32LE,
 	cyrb128: cyrb128,
+	Counter: Counter,
 	TreeMap: TreeMap,
 	ArrayMap: ArrayMap,
 	StringMap: StringMap,

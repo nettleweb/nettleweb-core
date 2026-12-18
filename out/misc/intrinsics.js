@@ -30,7 +30,7 @@ export function isUint8Array(obj) {
 }
 for (const { prototype } of [Map, Set, Date, Array, Error, String, Number, Object, Symbol, Boolean, DataView,
     Int32Array, Uint8Array, Uint16Array, Uint32Array, ArrayBuffer, Float32Array, Float64Array]) {
-    seal(prototype);
+    freeze(prototype);
 }
 const _Function = global.Function;
 export { _Function as Function };

@@ -101,7 +101,7 @@ declare global {
 
 			setSeed(seed: Seed): void;
 			rand(): number;
-			randBuf(buf: BufferLike): void;
+			randBuf<T extends BufferLike>(buf: T): T;
 			randInt(max?: number | nul, min?: number | nul): number;
 			randUUID(): string;
 		}
@@ -112,8 +112,7 @@ declare global {
 
 		export interface SecureRandom extends Random<number[]> {
 			readonly aes: AES;
-			readonly counter: number[];
-			setCounter(counter: CounterInit): void;
+			readonly counter: Counter;
 		}
 		export const SecureRandom: {
 			new(seed?: number[] | nul, counter?: CounterInit | nul): SecureRandom;
@@ -244,16 +243,25 @@ declare global {
 		//////////////////////////////////////////////////////
 		export type CounterInit = number | BufferView | Iterable<number>;
 
-		export interface AES {
-			readonly key: number[];
+		export interface Counter extends ArrayLike<number> {
+			[i: number]: number;
+			setState(init?: CounterInit | nul): this;
+			increment(): this;
+		}
+		export const Counter: {
+			new(init?: CounterInit | nul): Counter;
+			readonly prototype: Counter;
+		};
 
-			encrypt(data: BufferView): number[];
-			decrypt(data: BufferView): number[];
-			encryptCTR(data: BufferView, counter?: CounterInit | nul): number[];
-			decryptCTR(data: BufferView, counter?: CounterInit | nul): number[];
+		export interface AES {
+			setKey(key: BufferView): this;
+			encrypt<T extends BufferLike>(buf: T): T;
+			decrypt<T extends BufferLike>(buf: T): T;
+			encryptCTR<T extends BufferLike>(buf: T, counter: Counter): T;
+			decryptCTR<T extends BufferLike>(buf: T, counter: Counter): T;
 		}
 		export const AES: {
-			new(seed: BufferView): AES;
+			new(key: BufferView): AES;
 			readonly prototype: AES;
 		};
 
@@ -266,7 +274,7 @@ declare global {
 
 			hash(): number[];
 			reset(): this;
-			update(buf: BufferView): this;
+			update(data: BufferView): this;
 		}
 		export const HashStream: {
 			new(): HashStream;

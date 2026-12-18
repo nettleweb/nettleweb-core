@@ -1,27 +1,35 @@
-import { incrCounter, initCounter, seedgen256 } from "../misc/misc.js";
+import { Uint8Array } from "../misc/intrinsics.js";
+import { seedgen256 } from "../misc/misc.js";
 import AES from "../utils/AES.js";
+import Counter from "../utils/Counter.js";
 import AbstractRandom from "./AbstractRandom.js";
 
 export default class SecureRandom extends AbstractRandom<number[]> implements NettleWeb.SecureRandom {
-	#aes: NettleWeb.AES;
+	readonly #aes: NettleWeb.AES;
+	readonly #buffer: Uint8Array;
+	readonly #counter: Counter;
+
+	#seed: number[];
 	#index: number = 16;
-	#buffer: number[] = new Array(16).fill(0);
-	#counter: number[];
 
 	get aes(): NettleWeb.AES {
 		return this.#aes;
 	}
 	get seed(): number[] {
-		return this.#aes.key;
+		return this.#seed;
 	}
-	get counter(): number[] {
+	get counter(): Counter {
 		return this.#counter;
 	}
 
 	constructor(seed?: NettleWeb.BufferView | nul, counter?: NettleWeb.CounterInit | nul) {
 		super();
-		this.#aes = new AES(seed ||= seedgen256());
-		this.#counter = initCounter(counter);
+		const _seed = Array.from(seed ||= seedgen256());
+
+		this.#aes = new AES(_seed);
+		this.#seed = _seed;
+		this.#buffer = new Uint8Array(16);
+		this.#counter = new Counter(counter);
 	}
 
 	rand(): number {
@@ -34,18 +42,18 @@ export default class SecureRandom extends AbstractRandom<number[]> implements Ne
 
 	randBuf<E extends NettleWeb.BufferLike>(buf: E): E {
 		const counter = this.#counter;
+		const buffer = this.#buffer;
 		const length = buf.length;
 		const aes = this.#aes;
 
-		let buffer = this.#buffer;
 		let index = this.#index;
 		let off: number = 0;
 
 		while (off < length) {
 			const avail = 16 - index;
 			if (avail < 1) {
-				buffer = aes.encryptCTR(buffer, counter);
-				incrCounter(counter);
+				aes.encryptCTR(buffer, counter);
+				counter.increment();
 				index = 0;
 				continue;
 			}
@@ -55,16 +63,13 @@ export default class SecureRandom extends AbstractRandom<number[]> implements Ne
 				buf[off++] = buffer[index++];
 		}
 
-		this.#buffer = buffer;
 		this.#index = index;
 		return buf;
 	}
 
 	setSeed(seed: NettleWeb.BufferView) {
-		this.#aes = new AES(seed);
-	}
-
-	setCounter(counter: NettleWeb.CounterInit) {
-		this.#counter = initCounter(counter);
+		const _seed = Array.from(seed);
+		this.#aes.setKey(_seed);
+		this.#seed = _seed;
 	}
 }
