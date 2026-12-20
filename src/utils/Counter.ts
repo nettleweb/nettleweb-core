@@ -1,6 +1,10 @@
 import { floor, Uint8Array } from "../misc/intrinsics.js";
 
 export default class Counter extends Uint8Array implements NettleWeb.Counter {
+	get length(): number {
+		return 16;
+	}
+
 	constructor(init?: NettleWeb.CounterInit | nul) {
 		super(16);
 		this.#init(init);

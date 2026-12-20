@@ -81,12 +81,14 @@ export function getProps(obj: object): string[];
 export function objValues(obj: object): any[];
 export function objEntries(obj: object): [string, any][];
 
+export function seal<T extends object>(obj: T): T;
 export function freeze<T extends object>(obj: T): T;
 export function getPrototypeOf<T extends object>(obj: T): T;
 export function setPrototypeOf<T extends object>(obj: T, proto: object | null): T;
 export function defineProperty<T extends object>(obj: T, prop: PropertyKey, attr: PropertyDescriptor): T;
 export function defineProperties<T extends object>(obj: T, prop: PropertyDescriptorMap): T;
 export function preventExtensions<T extends object>(obj: T): T;
+export function getOwnPropertyDescriptor(obj: object, key: PropertyKey): PropertyDescriptor;
 
 // function helpers
 export const apply: typeof Reflect.apply;

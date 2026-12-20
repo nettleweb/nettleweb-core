@@ -1,5 +1,8 @@
 import { floor, Uint8Array } from "../misc/intrinsics.js";
 export default class Counter extends Uint8Array {
+    get length() {
+        return 16;
+    }
     constructor(init) {
         super(16);
         this.#init(init);
