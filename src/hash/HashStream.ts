@@ -11,6 +11,8 @@ export default class HashStream extends Null implements NettleWeb.HashStream {
 		return 16;
 	}
 
+	static readonly instance = new HashStream();
+
 	constructor() {
 		super();
 		this.reset();

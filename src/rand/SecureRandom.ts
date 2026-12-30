@@ -1,33 +1,51 @@
+import { encodeUTF8 } from "../coder/Charset.ts";
+import Sha256Stream from "../hash/Sha256Stream.ts";
 import { Uint8Array } from "../misc/intrinsics.js";
-import { seedgen256 } from "../misc/misc.js";
-import AES from "../utils/AES.js";
+import { seedgen } from "../misc/misc.js";
+import AES from "../utils/AES.ts";
 import Counter from "../utils/Counter.js";
 import AbstractRandom from "./AbstractRandom.js";
 
-export default class SecureRandom extends AbstractRandom<number[]> implements NettleWeb.SecureRandom {
+function normSeed(seed: NettleWeb.SeedInit): NettleWeb.BufferView {
+	switch (typeof seed) {
+		case "number":
+			seed = Sha256Stream.instance.update([
+				seed & 0xff,
+				(seed >> 8) & 0xff,
+				(seed >> 16) & 0xff,
+				(seed >> 24) & 0xff
+			]).hash();
+			break;
+		case "string":
+			seed = Sha256Stream.instance.update(encodeUTF8(seed)).hash();
+			break;
+		default:
+			if (seed.length !== 32)
+				seed = Sha256Stream.instance.update(seed).hash();
+
+			break;
+	}
+	return seed;
+}
+
+export default class SecureRandom extends AbstractRandom implements NettleWeb.SecureRandom {
 	readonly #aes: NettleWeb.AES;
 	readonly #buffer: Uint8Array;
 	readonly #counter: Counter;
 
-	#seed: number[];
 	#index: number = 16;
 
 	get aes(): NettleWeb.AES {
 		return this.#aes;
 	}
-	get seed(): number[] {
-		return this.#seed;
-	}
 	get counter(): Counter {
 		return this.#counter;
 	}
 
-	constructor(seed?: NettleWeb.BufferView | nul, counter?: NettleWeb.CounterInit | nul) {
+	constructor(seed?: NettleWeb.SeedInit | nul, counter?: NettleWeb.CounterInit | nul) {
 		super();
-		const _seed = Array.from(seed ||= seedgen256());
-
-		this.#aes = new AES(_seed);
-		this.#seed = _seed;
+		seed = normSeed(seed || seedgen(32));
+		this.#aes = new AES(seed);
 		this.#buffer = new Uint8Array(16);
 		this.#counter = new Counter(counter);
 	}
@@ -67,9 +85,7 @@ export default class SecureRandom extends AbstractRandom<number[]> implements Ne
 		return buf;
 	}
 
-	setSeed(seed: NettleWeb.BufferView) {
-		const _seed = Array.from(seed);
-		this.#aes.setKey(_seed);
-		this.#seed = _seed;
+	setSeed(seed: NettleWeb.SeedInit) {
+		this.#aes.setKey(normSeed(seed));
 	}
 }

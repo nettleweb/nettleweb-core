@@ -12,6 +12,8 @@ export default class Sha1Stream extends BlockHashStream implements NettleWeb.Sha
 	readonly #W: Int32Array = new Int32Array(80);
 	readonly #h: Int32Array = new Int32Array(5);
 
+	static readonly instance = new Sha1Stream();
+
 	constructor() {
 		super(64);
 		this.reset();

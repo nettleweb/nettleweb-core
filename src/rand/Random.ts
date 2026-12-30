@@ -1,27 +1,73 @@
-import { imul } from "../misc/intrinsics.js";
-import { seedgen32 } from "../misc/misc.js";
+import { encodeUTF8 } from "../coder/Charset.ts";
+import HashStream from "../hash/HashStream.ts";
+import { imul, Uint32Array } from "../misc/intrinsics.js";
+import { seedgen } from "../misc/misc.js";
 import AbstractRandom from "./AbstractRandom.js";
 
-export default class Random extends AbstractRandom<number> implements NettleWeb.Random {
-	#seed: number;
+const INV_2_53 = 1.1102230246251565e-16;
 
-	get seed(): number {
-		return this.#seed;
-	}
+function fmix32(h: number): number {
+	h ^= h >>> 16;
+	h = imul(h, 0x85ebca6b);
+	h ^= h >>> 13;
+	h = imul(h, 0xc2b2ae35);
+	return (h ^ (h >>> 16)) | 0;
+}
 
-	constructor(seed?: number | nul) {
+export default class Random extends AbstractRandom implements NettleWeb.Random {
+	#state: Uint32Array = new Uint32Array(4);
+
+	constructor(seed?: NettleWeb.SeedInit | nul) {
 		super();
-		this.#seed = seed || seedgen32();
+		this.setSeed(seed || seedgen(16));
 	}
 
 	rand(): number {
-		let t = (this.#seed += 0x6D2B79F5) >>> 0;
-		t = imul(t ^ t >>> 15, t | 1);
-		t ^= t + imul(t ^ t >>> 7, t | 61);
-		return ((t ^ t >>> 14) >>> 0) / 4294967296;
+		const state = this.#state;
+		let [tHi, tLo, yHi, yLo] = state;
+		state[0] = yHi;
+		state[1] = yLo;
+
+		tHi ^= (tHi << 23) | (tLo >>> 9);
+		tLo ^= tLo << 23;
+		tLo ^= (tLo >>> 18) | (tHi << 14);
+		tHi ^= tHi >>> 18;
+		tHi ^= yHi ^ (yHi >>> 5);
+		tLo ^= yLo ^ ((yLo >>> 5) | (yHi << 27));
+
+		state[2] = tHi;
+		state[3] = tLo;
+
+		const resLo = (tLo + yLo) >>> 0;
+		const resHi = (tHi + yHi + (resLo < (yLo >>> 0) ? 1 : 0)) >>> 0;
+		return (resHi * 2097152 + (resLo >>> 11)) * INV_2_53;
 	}
 
-	setSeed(seed: number) {
-		this.#seed = seed;
+	setSeed(seed: NettleWeb.SeedInit) {
+		const state = this.#state;
+
+		if (typeof seed === "number") {
+			const lo = seed | 0;
+			const hi = (seed / 0x1_0000_0000) | 0;
+			let h = lo ^ fmix32((hi + 0x9e3779b9) | 0);
+
+			// SplitMix-style expansion so every seed bit affects all 128 bits of state
+			state[0] = fmix32((h = (h + 0x9e3779b9) | 0));
+			state[1] = fmix32((h = (h + 0x9e3779b9) | 0));
+			state[2] = fmix32((h = (h + 0x9e3779b9) | 0));
+			state[3] = fmix32((h = (h + 0x9e3779b9) | 0));
+		} else {
+			if (typeof seed === "string")
+				seed = HashStream.instance.update(encodeUTF8(seed)).hash();
+			else if (seed.length !== 16)
+				seed = HashStream.instance.update(seed).hash();
+
+			for (let i = 0, p = 0; i < 4; i++)
+				state[i] = (seed[p++] & 0xff) | ((seed[p++] & 0xff) << 8) | ((seed[p++] & 0xff) << 16) | ((seed[p++] & 0xff) << 24);
+		}
+
+		// xorshift128+ cannot escape an all-zero state
+		if ((state[0] | state[1] | state[2] | state[3]) === 0)
+			state[3] = 1;
 	}
 }

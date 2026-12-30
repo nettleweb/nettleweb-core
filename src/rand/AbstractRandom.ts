@@ -1,10 +1,9 @@
 import { floor, Uint8Array } from "../misc/intrinsics.js";
 import Null from "../misc/Null.js";
 
-export default abstract class AbstractRandom<S> extends Null implements NettleWeb.Random<S> {
-	abstract seed: S | null;
+export default abstract class AbstractRandom extends Null implements NettleWeb.Random {
 	abstract rand(): number;
-	abstract setSeed(seed: S): void;
+	abstract setSeed(seed: NettleWeb.SeedInit): void;
 
 	randBuf<E extends NettleWeb.BufferLike>(buf: E): E {
 		const len = buf.length;

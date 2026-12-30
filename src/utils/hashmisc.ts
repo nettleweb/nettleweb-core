@@ -10,21 +10,21 @@ export function sha1(data: string | NettleWeb.BufferView): string {
 	if (typeof data === "string")
 		data = encodeUTF8(data);
 
-	return encodeHex(new Sha1Stream().update(data).hash());
+	return encodeHex(Sha1Stream.instance.update(data).hash());
 }
 
 export function sha256(data: string | NettleWeb.BufferView): string {
 	if (typeof data === "string")
 		data = encodeUTF8(data);
 
-	return encodeHex(new Sha256Stream().update(data).hash());
+	return encodeHex(Sha256Stream.instance.update(data).hash());
 }
 
 export function cyrb128(data: string | NettleWeb.BufferView): string {
 	if (typeof data === "string")
 		data = encodeUTF8(data);
 
-	return encodeHex(new HashStream().update(data).hash());
+	return encodeHex(HashStream.instance.update(data).hash());
 }
 
 export function hmac_sha1(key: NettleWeb.BufferView, data: NettleWeb.BufferView): number[] {

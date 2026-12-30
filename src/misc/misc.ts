@@ -1,6 +1,6 @@
 import { Array, random, Uint8Array } from "./intrinsics.js";
 
-export const DEFAULT_CMP = (a: any, b: any) => a < b ? -1 : a > b ? 1 : 0
+export const DEFAULT_CMP = (a: any, b: any) => a < b ? -1 : a > b ? 1 : 0;
 export const emptyBuffer = new Uint8Array(0);
 export const singleBuffer = new Uint8Array(1);
 
@@ -32,28 +32,14 @@ export function bufferConcat(data: Iterable<NettleWeb.BufferView>, length?: numb
 	return buffer;
 }
 
-export function seedgen32(): number {
-	return (random() * 4294967296) >>> 0;
-}
-
-export function seedgen256(): number[] {
-	const seed: number[] = new Array(32);
-	for (let i = 0, p = 0; i < 4; i++) {
-		const rand = seedgen32();
-		seed[p++] = rand & 0xff;
-		seed[p++] = (rand >> 8) & 0xff;
-		seed[p++] = (rand >> 16) & 0xff;
-		seed[p++] = (rand >> 24) & 0xff;
+export function seedgen(len: number): Uint8Array {
+	const seed = new Uint8Array(len);
+	for (let i = 0; i < len;) {
+		const rand = (random() * 0x1_0000_0000) >>> 0;
+		seed[i++] = rand & 0xff;
+		seed[i++] = (rand >> 8) & 0xff;
+		seed[i++] = (rand >> 16) & 0xff;
+		seed[i++] = (rand >> 24) & 0xff;
 	}
 	return seed;
-}
-
-export function bytesToInt32(bytes: NettleWeb.BufferView): number[] {
-	const length = (bytes.length / 4) >>> 0;
-	const result = new Array(length);
-
-	for (let i = 0, p = 0; i < length; i++)
-		result[i] = ((bytes[p++] & 0xff) << 24) | ((bytes[p++] & 0xff) << 16) | ((bytes[p++] & 0xff) << 8) | (bytes[p++] & 0xff);
-
-	return result;
 }

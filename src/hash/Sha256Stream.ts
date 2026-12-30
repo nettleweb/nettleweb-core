@@ -23,6 +23,8 @@ export default class Sha256Stream extends BlockHashStream implements NettleWeb.S
 	readonly #W: Int32Array = new Int32Array(64);
 	readonly #h: Int32Array = new Int32Array(8);
 
+	static readonly instance = new Sha256Stream();
+
 	constructor() {
 		super(64);
 		this.reset();
