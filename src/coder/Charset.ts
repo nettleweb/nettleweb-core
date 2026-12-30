@@ -1,4 +1,4 @@
-import { Array, defineProperty, Error, freeze, fromCharCode, fromCodePoint, Uint8Array } from "../misc/intrinsics.js";
+import { Array, defineProperty, Error, freeze, fromCharCode, fromCodePoint, symToString, Uint8Array } from "../misc/intrinsics.js";
 import Null from "../misc/Null.js";
 
 export function encodeUTF8(data: string): NettleWeb.Buffer {
@@ -17,13 +17,26 @@ export function encodeUTF8(data: string): NettleWeb.Buffer {
 			buf[off++] = 0xe0 | (c >> 12);
 			buf[off++] = 0x80 | ((c >> 6) & 0x3f);
 			buf[off++] = 0x80 | (c & 0x3f);
-		} else { // Surrogate pair (4 bytes)
-			i++;
-			c = 0x10000 + (((c & 0x3ff) << 10) | (data.charCodeAt(i) & 0x3ff));
-			buf[off++] = 0xf0 | (c >> 18);
-			buf[off++] = 0x80 | ((c >> 12) & 0x3f);
-			buf[off++] = 0x80 | ((c >> 6) & 0x3f);
-			buf[off++] = 0x80 | (c & 0x3f);
+		} else if (c < 0xdc00 && i + 1 < len) {
+			const c2 = data.charCodeAt(i + 1);
+			if (c2 >= 0xdc00 && c2 <= 0xdfff) {
+				i++;
+				c = 0x10000 + (((c & 0x3ff) << 10) | (c2 & 0x3ff));
+				buf[off++] = 0xf0 | (c >> 18);
+				buf[off++] = 0x80 | ((c >> 12) & 0x3f);
+				buf[off++] = 0x80 | ((c >> 6) & 0x3f);
+				buf[off++] = 0x80 | (c & 0x3f);
+			} else {
+				// Lone high surrogate -> U+FFFD
+				buf[off++] = 0xef;
+				buf[off++] = 0xbf;
+				buf[off++] = 0xbd;
+			}
+		} else {
+			// Lone surrogate -> U+FFFD
+			buf[off++] = 0xef;
+			buf[off++] = 0xbf;
+			buf[off++] = 0xbd;
 		}
 	}
 
@@ -32,25 +45,71 @@ export function encodeUTF8(data: string): NettleWeb.Buffer {
 
 export function decodeUTF8(data: NettleWeb.BufferView): string {
 	const len = data.length;
-	const out = new Array(len);
+	const out = new Array<string>(len);
 	let off = 0;
 	let i = 0;
 
 	while (i < len) {
 		const b1 = data[i++];
-		if ((b1 & 0x80) === 0)
+		if (b1 < 0x80) {
 			out[off++] = fromCharCode(b1);
-		else if ((b1 & 0xe0) === 0xc0)
-			out[off++] = fromCharCode(((b1 & 0x1f) << 6) | (data[i++] & 0x3f));
-		else if ((b1 & 0xf0) === 0xe0)
-			out[off++] = fromCharCode(((b1 & 0x0f) << 12) | ((data[i++] & 0x3f) << 6) | (data[i++] & 0x3f));
-		else if ((b1 & 0xf8) === 0xf0) {
-			const cp = ((b1 & 0x07) << 18) | ((data[i++] & 0x3f) << 12) | ((data[i++] & 0x3f) << 6) | (data[i++] & 0x3f);
-			if (cp <= 0x10ffff) {
-				const m = cp - 0x10000;
-				out[off++] = fromCharCode(0xd800 + (m >> 10), 0xdc00 + (m & 0x3ff));
-			} else out[off++] = "\ufffd";
-		} else out[off++] = "\ufffd";
+		} else if (b1 >= 0xc2 && b1 <= 0xdf) {
+			if (i < len) {
+				const b2 = data[i];
+				if ((b2 & 0xc0) === 0x80) {
+					i++;
+					out[off++] = fromCharCode(((b1 & 0x1f) << 6) | (b2 & 0x3f));
+					continue;
+				}
+			}
+			out[off++] = "\ufffd";
+		} else if (b1 >= 0xe0 && b1 <= 0xef) {
+			if (i < len) {
+				const b2 = data[i];
+				if ((b2 & 0xc0) === 0x80 &&
+					!(b1 === 0xe0 && b2 < 0xa0) &&
+					!(b1 === 0xed && b2 >= 0xa0)) {
+					i++;
+					if (i < len) {
+						const b3 = data[i];
+						if ((b3 & 0xc0) === 0x80) {
+							i++;
+							out[off++] = fromCharCode(((b1 & 0x0f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f));
+							continue;
+						}
+					}
+				}
+			}
+			out[off++] = "\ufffd";
+		} else if (b1 >= 0xf0 && b1 <= 0xf4) {
+			if (i < len) {
+				const b2 = data[i];
+				if ((b2 & 0xc0) === 0x80 &&
+					!(b1 === 0xf0 && b2 < 0x90) &&
+					!(b1 === 0xf4 && b2 >= 0x90)) {
+					i++;
+					if (i < len) {
+						const b3 = data[i];
+						if ((b3 & 0xc0) === 0x80) {
+							i++;
+							if (i < len) {
+								const b4 = data[i];
+								if ((b4 & 0xc0) === 0x80) {
+									i++;
+									const cp = ((b1 & 0x07) << 18) | ((b2 & 0x3f) << 12) | ((b3 & 0x3f) << 6) | (b4 & 0x3f);
+									const m = cp - 0x10000;
+									out[off++] = fromCharCode(0xd800 + (m >> 10), 0xdc00 + (m & 0x3ff));
+									continue;
+								}
+							}
+						}
+					}
+				}
+			}
+			out[off++] = "\ufffd";
+		} else {
+			out[off++] = "\ufffd";
+		}
 	}
 
 	out.length = off;
@@ -154,19 +213,26 @@ export function encodeUTF16LE(data: string): NettleWeb.Buffer {
 }
 
 export function encodeUTF32BE(data: string): NettleWeb.Buffer {
-	const array = Array.from(data);
-	const length = array.length; // IMPORTANT: Convert string into code point array before calculating length
+	const length = data.length;
 	const buffer = new Uint8Array(length * 4);
+	let off = 0;
 
-	for (let i = 0, p = 0; p < length; p++) {
-		const code = array[p].codePointAt(0) || 0;
-		buffer[i++] = (code >> 24) & 0xff;
-		buffer[i++] = (code >> 16) & 0xff;
-		buffer[i++] = (code >> 8) & 0xff;
-		buffer[i++] = code & 0xff;
+	for (let p = 0; p < length; p++) {
+		let code = data.charCodeAt(p);
+		if (code >= 0xd800 && code < 0xdc00 && p + 1 < length) {
+			const low = data.charCodeAt(p + 1);
+			if (low >= 0xdc00 && low <= 0xdfff) {
+				code = 0x10000 + (((code & 0x3ff) << 10) | (low & 0x3ff));
+				p++;
+			}
+		}
+		buffer[off++] = (code >>> 24) & 0xff;
+		buffer[off++] = (code >>> 16) & 0xff;
+		buffer[off++] = (code >>> 8) & 0xff;
+		buffer[off++] = code & 0xff;
 	}
 
-	return buffer;
+	return buffer.subarray(0, off);
 }
 
 export function decodeUTF32BE(data: NettleWeb.BufferView): string {
@@ -186,19 +252,26 @@ export function decodeUTF32BE(data: NettleWeb.BufferView): string {
 }
 
 export function encodeUTF32LE(data: string): NettleWeb.Buffer {
-	const array = Array.from(data);
-	const length = array.length;
+	const length = data.length;
 	const buffer = new Uint8Array(length * 4);
+	let off = 0;
 
-	for (let i = 0, p = 0; p < length; p++) {
-		const code = array[p].codePointAt(0) || 0;
-		buffer[i++] = code & 0xff;
-		buffer[i++] = (code >> 8) & 0xff;
-		buffer[i++] = (code >> 16) & 0xff;
-		buffer[i++] = (code >> 24) & 0xff;
+	for (let p = 0; p < length; p++) {
+		let code = data.charCodeAt(p);
+		if (code >= 0xd800 && code < 0xdc00 && p + 1 < length) {
+			const low = data.charCodeAt(p + 1);
+			if (low >= 0xdc00 && low <= 0xdfff) {
+				code = 0x10000 + (((code & 0x3ff) << 10) | (low & 0x3ff));
+				p++;
+			}
+		}
+		buffer[off++] = code & 0xff;
+		buffer[off++] = (code >>> 8) & 0xff;
+		buffer[off++] = (code >>> 16) & 0xff;
+		buffer[off++] = (code >>> 24) & 0xff;
 	}
 
-	return buffer;
+	return buffer.subarray(0, off);
 }
 
 export function decodeUTF32LE(data: NettleWeb.BufferView): string {
@@ -234,7 +307,7 @@ export default class Charset extends Null implements NettleWeb.Charset {
 	static #charsetMap: Record<string, NettleWeb.Charset>;
 
 	static {
-		const proto = freeze(defineProperty(this.prototype, Symbol.toStringTag, {
+		const proto = freeze(defineProperty(this.prototype, symToString, {
 			value: "Charset",
 			writable: false,
 			enumerable: false,
@@ -292,8 +365,9 @@ export default class Charset extends Null implements NettleWeb.Charset {
 		super();
 		if (new.target !== Charset) { // called from subclass
 			const map = Charset.#charsetMap;
-			if (!(name in map))
-				map[name] = this;
+			const key = name.toLowerCase();
+			if (!(key in map))
+				map[key] = this;
 		} else throw new Error("This abstract class cannot be constructed directly");
 
 		this.#name = name;
