@@ -98,7 +98,21 @@ export const {
 	isView: isArrayBufferView
 } = ArrayBuffer;
 
+export let getRandomBytes: ((buf: Uint8Array) => Uint8Array) | null = null;
+
+{
+	const crypto = (global as any).crypto;
+	if (crypto != null && typeof crypto === "object") {
+		const rand = crypto.getRandomValues;
+		if (typeof rand === "function")
+			getRandomBytes = rand;
+	}
+}
+
 export function isArrayBuffer(obj: any): obj is ArrayBuffer {
+	if (obj == null || typeof obj !== "object" || typeof obj.byteLength !== "number")
+		return false;
+
 	try {
 		new DataView(obj, 0, 0);
 		return true;

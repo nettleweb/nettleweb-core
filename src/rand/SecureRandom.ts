@@ -1,8 +1,8 @@
-import { encodeUTF8 } from "../coder/Charset.ts";
-import Sha256Stream from "../hash/Sha256Stream.ts";
+import { encodeUTF8 } from "../coder/Charset.js";
+import Sha256Stream from "../hash/Sha256Stream.js";
 import { Uint8Array } from "../misc/intrinsics.js";
 import { seedgen } from "../misc/misc.js";
-import AES from "../utils/AES.ts";
+import AES from "../utils/AES.js";
 import Counter from "../utils/Counter.js";
 import AbstractRandom from "./AbstractRandom.js";
 
@@ -30,8 +30,10 @@ function normSeed(seed: NettleWeb.SeedInit): NettleWeb.BufferView {
 
 export default class SecureRandom extends AbstractRandom implements NettleWeb.SecureRandom {
 	readonly #aes: NettleWeb.AES;
-	readonly #buffer: Uint8Array;
 	readonly #counter: Counter;
+
+	readonly #tmp: Uint8Array = new Uint8Array(4);
+	readonly #buffer: Uint8Array = new Uint8Array(16);
 
 	#index: number = 16;
 
@@ -44,18 +46,29 @@ export default class SecureRandom extends AbstractRandom implements NettleWeb.Se
 
 	constructor(seed?: NettleWeb.SeedInit | nul, counter?: NettleWeb.CounterInit | nul) {
 		super();
-		seed = normSeed(seed || seedgen(32));
+		seed = normSeed(seed ?? seedgen(32));
 		this.#aes = new AES(seed);
-		this.#buffer = new Uint8Array(16);
 		this.#counter = new Counter(counter);
 	}
 
 	rand(): number {
-		const view = this.randBuf(new Array(4));
-		return (((view[0] & 0xff) |
-			((view[1] & 0xff) << 8) |
-			((view[2] & 0xff) << 16) |
-			((view[3] & 0xff) << 24)) >>> 0) / 4294967296;
+		const buffer = this.#buffer;
+		const index = this.#index;
+
+		if (index <= 12) {
+			this.#index = index + 4;
+
+			return ((buffer[index] |
+				(buffer[index + 1] << 8) |
+				(buffer[index + 2] << 16) |
+				(buffer[index + 3] << 24)) >>> 0) / 4294967296;
+		}
+
+		const view = this.randBuf(this.#tmp);
+		return ((view[0] |
+			(view[1] << 8) |
+			(view[2] << 16) |
+			(view[3] << 24)) >>> 0) / 4294967296;
 	}
 
 	randBuf<E extends NettleWeb.BufferLike>(buf: E): E {
@@ -70,13 +83,16 @@ export default class SecureRandom extends AbstractRandom implements NettleWeb.Se
 		while (off < length) {
 			const avail = 16 - index;
 			if (avail < 1) {
-				aes.encryptCTR(buffer, counter);
+				buffer.set(counter);
+				aes.encrypt(buffer);
 				counter.increment();
 				index = 0;
 				continue;
 			}
 
-			const bytes = Math.min(length - off, avail);
+			const rem = length - off;
+			const bytes = rem < avail ? rem : avail;
+
 			for (let i = 0; i < bytes; i++)
 				buf[off++] = buffer[index++];
 		}
@@ -87,5 +103,7 @@ export default class SecureRandom extends AbstractRandom implements NettleWeb.Se
 
 	setSeed(seed: NettleWeb.SeedInit) {
 		this.#aes.setKey(normSeed(seed));
+		this.#index = 16;
+		this.#buffer.fill(0);
 	}
 }

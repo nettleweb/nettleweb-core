@@ -1,4 +1,4 @@
-import { floor, Uint8Array } from "../misc/intrinsics.js";
+import { Array, Error, floor, Uint8Array } from "../misc/intrinsics.js";
 
 export default class Counter extends Uint8Array implements NettleWeb.Counter {
 	get length(): number {
@@ -22,11 +22,16 @@ export default class Counter extends Uint8Array implements NettleWeb.Counter {
 				value = floor(value / 256);
 			}
 		} else {
-			const arr = Array.from(init);
-			if (arr.length !== 16)
+			let length = (init as NettleWeb.BufferView).length;
+			if (typeof length !== "number") {
+				init = Array.from(init);
+				length = (init as NettleWeb.BufferView).length;
+			}
+
+			if (length !== 16)
 				throw new Error("Counter array length must be 16.");
 
-			this.set(arr, 0);
+			this.set(init as NettleWeb.BufferView, 0);
 		}
 	}
 
