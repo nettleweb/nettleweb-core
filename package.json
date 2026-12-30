@@ -6,25 +6,22 @@
 	"homepage": "https://github.com/nettleweb/nettleweb-core",
 	"description": "The core JavaScript support framework used by NettleWeb projects.",
 	"type": "module",
-	"main": "main.cjs",
+	"main": "./dist/main.js",
 	"types": "./types/types.d.ts",
 	"files": [
-		"/out/",
-		"/types/",
-		"main.js",
-		"main.cjs",
-		"package.json"
+		"/dist/",
+		"/types/"
 	],
-	"module": "main.js",
 	"exports": {
 		".": {
 			"types": "./types/types.d.ts",
-			"import": "./main.js",
-			"require": "./main.cjs"
+			"import": "./dist/main.js",
+			"require": "./dist/main.js"
 		},
 		"./intrinsics": {
 			"types": "./types/intrinsics.d.ts",
-			"import": "./out/misc/intrinsics.js"
+			"import": "./dist/misc/intrinsics.js",
+			"require": "./dist/misc/intrinsics.js"
 		}
 	},
 	"bugs": {

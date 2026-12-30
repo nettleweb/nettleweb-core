@@ -1,4 +1,4 @@
-/*! NettleWeb Core v0.0.4 API Types | MIT License !*/
+/*! NettleWeb Core API Declarations | MITNC-1.0 License !*/
 /// <reference lib="es2015" />
 
 declare global {
@@ -96,26 +96,26 @@ declare global {
 		//////////////////////////////////////////////////////
 		// Random
 		//////////////////////////////////////////////////////
-		export interface Random<Seed = number> {
-			readonly seed: Seed | null;
+		export type SeedInit = number | string | BufferView;
 
-			setSeed(seed: Seed): void;
+		export interface Random {
+			setSeed(seed: SeedInit): void;
 			rand(): number;
 			randBuf<T extends BufferLike>(buf: T): T;
 			randInt(max?: number | nul, min?: number | nul): number;
 			randUUID(): string;
 		}
 		export const Random: {
-			new(seed?: number | nul): Random;
+			new(seed?: SeedInit | nul): Random;
 			readonly prototype: Random;
 		};
 
-		export interface SecureRandom extends Random<number[]> {
+		export interface SecureRandom extends Random {
 			readonly aes: AES;
 			readonly counter: Counter;
 		}
 		export const SecureRandom: {
-			new(seed?: number[] | nul, counter?: CounterInit | nul): SecureRandom;
+			new(seed?: SeedInit | nul, counter?: CounterInit | nul): SecureRandom;
 			readonly prototype: SecureRandom;
 		};
 
