@@ -1,5 +1,5 @@
-import { construct, freeze, isArrayBuffer, isUint8Array, setPrototypeOf } from "../misc/intrinsics.js";
-import { bufferConcat, emptyBuffer } from "../misc/misc.js";
+import { construct, freeze, isArrayBuffer, isUint8Array, setPrototypeOf, Uint8Array } from "../misc/intrinsics.js";
+import { bufferConcat, bufferMerge, emptyBuffer } from "../misc/misc.js";
 import { defProp } from "../misc/objutil.js";
 
 const Buffer: typeof NettleWeb.Buffer = setPrototypeOf(function __struct__() {
@@ -9,6 +9,7 @@ const Buffer: typeof NettleWeb.Buffer = setPrototypeOf(function __struct__() {
 
 defProp(Buffer, "prototype", freeze({ __proto__: null }));
 defProp(Buffer, "emptyBuffer", emptyBuffer);
+defProp(Buffer, "merge", bufferMerge);
 defProp(Buffer, "concat", bufferConcat);
 defProp(Buffer, "isBuffer", isUint8Array);
 defProp(Buffer, "isArrayBuffer", isArrayBuffer);

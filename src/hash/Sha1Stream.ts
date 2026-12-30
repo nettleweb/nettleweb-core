@@ -42,7 +42,7 @@ export default class Sha1Stream extends BlockHashStream implements NettleWeb.Sha
 			W[i] = (t << 1) | (t >>> 31);
 		}
 
-		let [a, b, c, d, e] = h;
+		let a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
 
 		for (let i = 0; i < 80; i++) {
 			let f = 0;

@@ -34,7 +34,10 @@ export default abstract class HmacStream extends Null implements NettleWeb.HashS
 
 		base.update(this.#opad);
 		base.update(hash);
-		return base.hash();
+
+		const result = base.hash();
+		base.update(this.#ipad);
+		return result;
 	}
 
 	reset(): this {

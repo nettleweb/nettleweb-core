@@ -1,5 +1,5 @@
-import { encodeUTF8 } from "../coder/Charset.ts";
-import HashStream from "../hash/HashStream.ts";
+import { encodeUTF8 } from "../coder/Charset.js";
+import HashStream from "../hash/HashStream.js";
 import { imul, Uint32Array } from "../misc/intrinsics.js";
 import { seedgen } from "../misc/misc.js";
 import AbstractRandom from "./AbstractRandom.js";
@@ -19,12 +19,13 @@ export default class Random extends AbstractRandom implements NettleWeb.Random {
 
 	constructor(seed?: NettleWeb.SeedInit | nul) {
 		super();
-		this.setSeed(seed || seedgen(16));
+		this.setSeed(seed ?? seedgen(16));
 	}
 
 	rand(): number {
 		const state = this.#state;
-		let [tHi, tLo, yHi, yLo] = state;
+		let tHi = state[0], tLo = state[1];
+		const yHi = state[2], yLo = state[3];
 		state[0] = yHi;
 		state[1] = yLo;
 

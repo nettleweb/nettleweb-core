@@ -1,4 +1,4 @@
-import { Array, ceil, freeze, Uint8Array } from "../misc/intrinsics.js";
+import { freeze, Uint8Array } from "../misc/intrinsics.js";
 import { emptyBuffer } from "../misc/misc.js";
 
 const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -7,7 +7,8 @@ const lookup = new Uint8Array(256);
 for (let i = 0; i < 32; i++) {
 	const code = chars.charCodeAt(i);
 	lookup[code] = i;
-	lookup[code + 32] = i; // Case-insensitive handling
+	if (i < 26)
+		lookup[code + 32] = i; // Case-insensitive handling for 'A'-'Z' only
 }
 
 export function encodeBase32(data: NettleWeb.BufferView): string {
@@ -15,12 +16,10 @@ export function encodeBase32(data: NettleWeb.BufferView): string {
 	if (len === 0)
 		return "";
 
-	const outLen = ceil(len / 5) * 8;
-	const out = new Array<string>(outLen).fill("=");
-
+	let out = "";
 	let i = 0;
-	let j = 0;
-	const mainEnd = len - (len % 5);
+	const rem = len % 5;
+	const mainEnd = len - rem;
 
 	// Main 5-byte -> 8-char loop
 	while (i < mainEnd) {
@@ -30,44 +29,55 @@ export function encodeBase32(data: NettleWeb.BufferView): string {
 		const b3 = data[i++];
 		const b4 = data[i++];
 
-		out[j++] = chars[b0 >> 3];
-		out[j++] = chars[((b0 & 0x07) << 2) | (b1 >> 6)];
-		out[j++] = chars[(b1 >> 1) & 0x1f];
-		out[j++] = chars[((b1 & 0x01) << 4) | (b2 >> 4)];
-		out[j++] = chars[((b2 & 0x0f) << 1) | (b3 >> 7)];
-		out[j++] = chars[(b3 >> 2) & 0x1f];
-		out[j++] = chars[((b3 & 0x03) << 3) | (b4 >> 5)];
-		out[j++] = chars[b4 & 0x1f];
+		out += chars[b0 >> 3]
+			+ chars[((b0 & 0x07) << 2) | (b1 >> 6)]
+			+ chars[(b1 >> 1) & 0x1f]
+			+ chars[((b1 & 0x01) << 4) | (b2 >> 4)]
+			+ chars[((b2 & 0x0f) << 1) | (b3 >> 7)]
+			+ chars[(b3 >> 2) & 0x1f]
+			+ chars[((b3 & 0x03) << 3) | (b4 >> 5)]
+			+ chars[b4 & 0x1f];
 	}
 
-	const rem = len - mainEnd;
 	if (rem > 0) {
 		const b0 = data[i++];
-		out[j++] = chars[b0 >> 3];
 		if (rem === 1) {
-			out[j++] = chars[(b0 & 0x07) << 2];
+			out += chars[b0 >> 3]
+				+ chars[(b0 & 0x07) << 2]
+				+ "======";
 		} else {
 			const b1 = data[i++];
-			out[j++] = chars[((b0 & 0x07) << 2) | (b1 >> 6)];
-			out[j++] = chars[(b1 >> 1) & 0x1f];
 			if (rem === 2) {
-				out[j++] = chars[(b1 & 0x01) << 4];
+				out += chars[b0 >> 3]
+					+ chars[((b0 & 0x07) << 2) | (b1 >> 6)]
+					+ chars[(b1 >> 1) & 0x1f]
+					+ chars[(b1 & 0x01) << 4]
+					+ "====";
 			} else {
 				const b2 = data[i++];
-				out[j++] = chars[((b1 & 0x01) << 4) | (b2 >> 4)];
 				if (rem === 3) {
-					out[j++] = chars[(b2 & 0x0f) << 1];
+					out += chars[b0 >> 3]
+						+ chars[((b0 & 0x07) << 2) | (b1 >> 6)]
+						+ chars[(b1 >> 1) & 0x1f]
+						+ chars[((b1 & 0x01) << 4) | (b2 >> 4)]
+						+ chars[(b2 & 0x0f) << 1]
+						+ "===";
 				} else {
 					const b3 = data[i];
-					out[j++] = chars[((b2 & 0x0f) << 1) | (b3 >> 7)];
-					out[j++] = chars[(b3 >> 2) & 0x1f];
-					out[j++] = chars[(b3 & 0x03) << 3];
+					out += chars[b0 >> 3]
+						+ chars[((b0 & 0x07) << 2) | (b1 >> 6)]
+						+ chars[(b1 >> 1) & 0x1f]
+						+ chars[((b1 & 0x01) << 4) | (b2 >> 4)]
+						+ chars[((b2 & 0x0f) << 1) | (b3 >> 7)]
+						+ chars[(b3 >> 2) & 0x1f]
+						+ chars[(b3 & 0x03) << 3]
+						+ "=";
 				}
 			}
 		}
 	}
 
-	return out.join("");
+	return out;
 }
 
 export function decodeBase32(data: string): NettleWeb.Buffer {

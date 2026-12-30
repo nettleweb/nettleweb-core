@@ -22,7 +22,7 @@ export default class HashStream extends Null implements NettleWeb.HashStream {
 		const h = this.#h;
 
 		{
-			let [a, b, c, d] = h;
+			let a = h[0], b = h[1], c = h[2], d = h[3];
 			a = imul(c ^ (a >>> 18), 597399067);
 			b = imul(d ^ (b >>> 22), 2869860233);
 			c = imul(a ^ (c >>> 17), 951274213);
@@ -60,7 +60,7 @@ export default class HashStream extends Null implements NettleWeb.HashStream {
 		const len = buf.length;
 		const h = this.#h!;
 
-		let [a, b, c, d] = h;
+		let a = h[0], b = h[1], c = h[2], d = h[3];
 
 		for (let i = 0; i < len; i++) {
 			const k = buf[i];
