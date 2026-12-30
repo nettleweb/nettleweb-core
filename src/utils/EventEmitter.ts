@@ -3,42 +3,51 @@ import Null from "../misc/Null.js";
 
 export default class EventEmitter extends Null implements NettleWeb.EventEmitter {
 	readonly #listeners: Record<NettleWeb.EventKey, {
-		$: NettleWeb.EventListener,
-		m: boolean;
+		cb: NettleWeb.EventListener,
+		once: boolean;
 	}[] | nul> = { __proto__: null } as any;
 
-	on(e: NettleWeb.EventKey, f: NettleWeb.EventListener) {
+	on(e: NettleWeb.EventKey, cb: NettleWeb.EventListener): this {
 		const list = (this.#listeners[e] ||= []);
-		for (const it of list) {
-			if (it.$ === f) {
-				it.m = false;
-				return;
+		for (const e of list) {
+			if (e.cb === cb) {
+				e.once = false;
+				return this;
 			}
 		}
 
-		list.push({ $: f, m: false });
+		list.push({
+			cb: cb,
+			once: false
+		});
+		return this;
 	}
 
-	once(e: NettleWeb.EventKey, f: NettleWeb.EventListener) {
+	once(e: NettleWeb.EventKey, cb: NettleWeb.EventListener): this {
 		const list = (this.#listeners[e] ||= []);
-		for (const it of list) {
-			if (it.$ === f) {
-				it.m = true;
-				return;
+		for (const e of list) {
+			if (e.cb === cb) {
+				e.once = true;
+				return this;
 			}
 		}
-		list.push({ $: f, m: true });
+
+		list.push({
+			cb: cb,
+			once: true
+		});
+		return this;
 	}
 
-	off(e: NettleWeb.EventKey | nul, f: NettleWeb.EventListener | nul): boolean {
+	off(e: NettleWeb.EventKey | nul, cb: NettleWeb.EventListener | nul): boolean {
 		const map = this.#listeners;
 		if (e != null) {
 			const list = map[e];
-			if (list != null && list.length > 0) {
-				if (f != null) {
+			if (list != null) {
+				if (cb != null) {
 					for (let i = 0; i < list.length; i++) {
-						if (list[i].$ === f) {
-							list.splice(i--, 1);
+						if (list[i].cb === cb) {
+							list.splice(i, 1);
 							return true;
 						}
 					}
@@ -49,68 +58,76 @@ export default class EventEmitter extends Null implements NettleWeb.EventEmitter
 			return false;
 		}
 
-		if (f != null) {
-			let rt: boolean = false;
+		let rt: boolean = false;
 
+		if (cb != null) {
 			for (const k of ownKeys(map)) {
 				const list = map[k];
 				if (list != null) {
-					$: for (let i = 0; i < list.length; i++) {
-						if (list[i].$ === f) {
+					for (let i = 0; i < list.length; i++) {
+						if (list[i].cb === cb) {
 							list.splice(i, 1);
 							rt = true;
-							break $;
+							break;
 						}
 					}
 				}
 			}
-
-			return rt;
-		}
-
-
-		let rt: boolean = false;
-
-		for (const k of ownKeys(map)) {
-			if (delete map[k])
-				rt = true;
+		} else {
+			for (const k of ownKeys(map)) {
+				if (delete map[k])
+					rt = true;
+			}
 		}
 
 		return rt;
 	}
 
 	emit(e: NettleWeb.EventKey, ...v: any[]): boolean {
-		const list = this.#listeners[e];
-		if (list != null) {
-			let rt: boolean = false;
+		const map = this.#listeners;
+		const list = map[e];
 
-			for (let i = 0; i < list.length; i++) {
-				const it = list[i];
-
-				rt = true;
-				if (it.m)
-					list.splice(i--, 1);
-
-				apply(it.$, this, v);
+		if (list != null && list.length > 0) {
+			if (list.length === 1) {
+				const it = list[0];
+				if (it.once)
+					delete map[e];
+				apply(it.cb, this, v);
+				return true;
 			}
 
-			return rt;
+			const snapshot = list.slice();
+			let write = 0;
+			for (let i = 0; i < list.length; i++) {
+				const it = list[i];
+				if (!it.once)
+					list[write++] = it;
+			}
+			if (write === 0)
+				delete map[e];
+			else
+				list.length = write;
+
+			for (let i = 0; i < snapshot.length; i++)
+				apply(snapshot[i].cb, this, v);
+
+			return true;
 		}
 		return false;
 	}
 
 	getListeners(e?: NettleWeb.EventKey | nul): NettleWeb.EventListener[] {
-		if (e != null)
-			return this.#listeners[e]?.map((e) => e.$) || [];
-
 		const map = this.#listeners;
+		if (e != null)
+			return map[e]?.map((e) => e.cb) || [];
+
 		const set = new Set<NettleWeb.EventListener>();
 
 		for (const k of ownKeys(map)) {
 			const list = map[k];
 			if (list != null) {
 				for (const e of list)
-					set.add(e.$);
+					set.add(e.cb);
 			}
 		}
 

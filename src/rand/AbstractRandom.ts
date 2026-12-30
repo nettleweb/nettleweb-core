@@ -4,7 +4,7 @@ import Null from "../misc/Null.js";
 
 export default abstract class AbstractRandom extends Null implements NettleWeb.Random {
 	abstract rand(): number;
-	abstract setSeed(seed: NettleWeb.SeedInit): void;
+	abstract setSeed(seed: NettleWeb.SeedInit): this;
 
 	randBuf<E extends NettleWeb.BufferLike>(buf: E): E {
 		const len = buf.length;

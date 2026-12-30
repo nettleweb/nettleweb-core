@@ -101,9 +101,10 @@ export default class SecureRandom extends AbstractRandom implements NettleWeb.Se
 		return buf;
 	}
 
-	setSeed(seed: NettleWeb.SeedInit) {
+	setSeed(seed: NettleWeb.SeedInit): this {
 		this.#aes.setKey(normSeed(seed));
-		this.#index = 16;
 		this.#buffer.fill(0);
+		this.#index = 16;
+		return this;
 	}
 }

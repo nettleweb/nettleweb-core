@@ -44,7 +44,7 @@ export default class Random extends AbstractRandom implements NettleWeb.Random {
 		return (resHi * 2097152 + (resLo >>> 11)) * INV_2_53;
 	}
 
-	setSeed(seed: NettleWeb.SeedInit) {
+	setSeed(seed: NettleWeb.SeedInit): this {
 		const state = this.#state;
 
 		if (typeof seed === "number") {
@@ -70,5 +70,7 @@ export default class Random extends AbstractRandom implements NettleWeb.Random {
 		// xorshift128+ cannot escape an all-zero state
 		if ((state[0] | state[1] | state[2] | state[3]) === 0)
 			state[3] = 1;
+
+		return this;
 	}
 }
