@@ -36,8 +36,8 @@ declare global {
 
 			has(key: K): boolean;
 			get(key: K): V | null;
-			set(key: K, value: V): void;
-			clear(): void;
+			set(key: K, value: V): this;
+			clear(): this;
 			delete(key: K): boolean;
 
 			keys(): K[];
@@ -57,7 +57,7 @@ declare global {
 			[Symbol.iterator](): IterableIterator<[K, V]>;
 		}
 		export const ArrayMap: {
-			new <K, V>(init?: ArrayMap<K, V> | nul): ArrayMap<K, V>;
+			new <K, V>(init?: MapInit<K, V> | nul): ArrayMap<K, V>;
 			readonly prototype: ArrayMap<any, any>;
 		};
 
@@ -88,7 +88,7 @@ declare global {
 			readonly emptyBuffer: Buffer;
 
 			merge(b1: BufferView, b2: BufferView): Buffer;
-			concat(data: Iterable<BufferView>, length?: number | nul): Buffer;
+			concat(data: ArrayLike<BufferView>, length?: number | nul): Buffer;
 			isBuffer(obj: any): obj is Buffer;
 			isArrayBuffer(obj: any): obj is ArrayBufferLike;
 		};
@@ -99,7 +99,7 @@ declare global {
 		export type SeedInit = number | string | BufferView;
 
 		export interface Random {
-			setSeed(seed: SeedInit): void;
+			setSeed(seed: SeedInit): this;
 			rand(): number;
 			randBuf<T extends BufferLike>(buf: T): T;
 			randInt(max?: number | nul, min?: number | nul): number;
@@ -131,7 +131,7 @@ declare global {
 			new(name: string): Charset;
 			readonly prototype: Charset;
 
-			forName(name: string): Charset;
+			forName(name: string | Charset): Charset;
 			isSupported(name: string): boolean;
 			defaultCharset(): Charset;
 		};
@@ -185,13 +185,12 @@ declare global {
 		export type EventListener = (...args: any[]) => void;
 
 		export interface EventEmitter<M extends object = any> {
-			on<E extends keyof M>(event: E, listener: M[E]): void;
+			on<E extends keyof M>(event: E, listener: M[E]): this;
 			off<E extends keyof M>(event: E, listener: M[E]): boolean;
-			once<E extends keyof M>(event: E, listener: M[E]): void;
-			on(event: EventKey, listener: EventListener): void;
-			off(event: EventKey, listener: EventListener): boolean;
-			once(event: EventKey, listener: EventListener): void;
-			off(event?: EventKey | nul): boolean;
+			once<E extends keyof M>(event: E, listener: M[E]): this;
+			on(event: EventKey, listener: EventListener): this;
+			off(event?: EventKey | nul, listener?: EventListener | nul): boolean;
+			once(event: EventKey, listener: EventListener): this;
 			emit(event: EventKey, ...data: any[]): boolean;
 			getListeners(event?: EventKey | nul): EventListener[];
 		}
