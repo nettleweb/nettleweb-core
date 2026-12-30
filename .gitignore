@@ -1,4 +1,4 @@
-/local/
+/dist/
 /bun.lock
 /node_modules/
 /pnpm-lock.yaml

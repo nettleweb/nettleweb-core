@@ -5,20 +5,24 @@
 		"target": "ES2022",
 		"module": "Node16",
 		"strict": true,
-		"outDir": "../out/",
+		"outDir": "../dist/",
 		"allowJs": false,
 		"checkJs": false,
 		"sourceMap": false,
-		"alwaysStrict": true,
+		"declaration": false,
+		"isolatedModules": true,
 		"moduleResolution": "Node16",
 		"strictNullChecks": true,
 		"strictBindCallApply": true,
 		"strictFunctionTypes": true,
 		"strictPropertyInitialization": true,
+		"rewriteRelativeImportExtensions": true,
 		"forceConsistentCasingInFileNames": true
 	},
-	"compileOnSave": true,
+	"include": ["."],
 	"buildOptions": {
+		"force": true,
 		"verbose": true
-	}
+	},
+	"compileOnSave": true
 }
