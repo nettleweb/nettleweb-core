@@ -74,10 +74,8 @@ export const {
 	isSafeInteger
 } = Number;
 
-export const {
-	iterator: symIterator,
-	toStringTag: symToString
-} = Symbol;
+export const symIterator: typeof Symbol.iterator = Symbol.iterator;
+export const symToString: typeof Symbol.toStringTag = Symbol.toStringTag;
 
 export const {
 	now

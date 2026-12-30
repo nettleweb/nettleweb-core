@@ -1,16 +1,82 @@
-import { floor } from "../misc/intrinsics.js";
+import { Array, symIterator } from "../misc/intrinsics.js";
 import { DEFAULT_CMP } from "../misc/misc.js";
 import Null from "../misc/Null.js";
 
 interface Node<K, V> {
 	key: K;
 	value: V;
-	left?: Node<K, V> | nul;
-	right?: Node<K, V> | nul;
+	height: number;
+	left: Node<K, V> | null;
+	right: Node<K, V> | null;
+}
+
+function nodeHeight<K, V>(n: Node<K, V> | null): number {
+	return n === null ? 0 : n.height;
+}
+
+function updateHeight<K, V>(n: Node<K, V>): void {
+	const lh = nodeHeight(n.left);
+	const rh = nodeHeight(n.right);
+	n.height = (lh > rh ? lh : rh) + 1;
+}
+
+function rotateRight<K, V>(y: Node<K, V>): Node<K, V> {
+	const x = y.left!;
+	y.left = x.right;
+	x.right = y;
+	updateHeight(y);
+	updateHeight(x);
+	return x;
+}
+
+function rotateLeft<K, V>(x: Node<K, V>): Node<K, V> {
+	const y = x.right!;
+	x.right = y.left;
+	y.left = x;
+	updateHeight(x);
+	updateHeight(y);
+	return y;
+}
+
+function rebalance<K, V>(n: Node<K, V>): Node<K, V> {
+	const lh = nodeHeight(n.left);
+	const rh = nodeHeight(n.right);
+	const bf = lh - rh;
+	if (bf > 1) {
+		const left = n.left!;
+		if (nodeHeight(left.left) < nodeHeight(left.right))
+			n.left = rotateLeft(left);
+		return rotateRight(n);
+	}
+	if (bf < -1) {
+		const right = n.right!;
+		if (nodeHeight(right.right) < nodeHeight(right.left))
+			n.right = rotateRight(right);
+		return rotateLeft(n);
+	}
+	n.height = (lh > rh ? lh : rh) + 1;
+	return n;
+}
+
+function buildBalanced<K, V>(entries: [K, V][], start: number, end: number): Node<K, V> | null {
+	if (start > end)
+		return null;
+	const mid = (start + end) >>> 1;
+	const left = buildBalanced(entries, start, mid - 1);
+	const right = buildBalanced(entries, mid + 1, end);
+	const lh = nodeHeight(left);
+	const rh = nodeHeight(right);
+	return {
+		key: entries[mid][0],
+		value: entries[mid][1],
+		height: (lh > rh ? lh : rh) + 1,
+		left,
+		right
+	};
 }
 
 export default class TreeMap<K, V> extends Null implements NettleWeb.TreeMap<K, V> {
-	#root: Node<K, V> | nul;
+	#root: Node<K, V> | null = null;
 	#size: number = 0;
 	#cmpFn: Comparator<K>;
 
@@ -20,110 +86,96 @@ export default class TreeMap<K, V> extends Null implements NettleWeb.TreeMap<K, 
 
 	constructor(init?: NettleWeb.MapInit<K, V> | nul, cmpFn?: Comparator<K> | nul) {
 		super();
-		this.#cmpFn = (cmpFn ||= DEFAULT_CMP);
+		const cmp = (cmpFn ||= DEFAULT_CMP);
+		this.#cmpFn = cmp;
 
 		if (init != null) {
-			const entries = Array.from(Symbol.iterator in init ? init : init.entries()).sort(([a], [b]) => cmpFn(a, b));
-			const length = entries.length;
-
-			if (length > 0) {
-				// [parent_node, start_index, end_index, (true=left, false=right)]
-				const stack: [Node<K, V>, number, number, boolean][] = [];
-
-				// Create the root node from the middle of the entire array
-				const mid = floor((length - 1) / 2);
-				const root: Node<K, V> = {
-					key: entries[mid][0],
-					value: entries[mid][1]
-				};
-
-				// Push the left and right sub-problems for the root onto the stack
-				// The parent for these initial pushes is the root itself
-				if (0 <= mid - 1)
-					stack.push([root, 0, mid - 1, true]);
-				if (mid + 1 <= length - 1)
-					stack.push([root, mid + 1, length - 1, false]);
-
-				// Process the stack until it's empty
-				while (stack.length > 0) {
-					const [parentNode, start, end, isLeft] = stack.pop()!;
-
-					// If the segment is valid, create a new node from its middle element
-					if (start <= end) {
-						const subMid = floor((start + end) / 2);
-						const newNode: Node<K, V> = {
-							key: entries[subMid][0],
-							value: entries[subMid][1]
-						};
-
-						// Link the new node to its parent
-						if (isLeft)
-							parentNode.left = newNode;
-						else
-							parentNode.right = newNode;
-
-						// Push the left and right sub-problems for the new node onto the stack
-						if (start <= subMid - 1)
-							stack.push([newNode, start, subMid - 1, true]);
-						if (subMid + 1 <= end)
-							stack.push([newNode, subMid + 1, end, false]);
-					}
+			const entries: [K, V][] = Array.from(symIterator in init ? init : init.entries()).sort(([a], [b]) => cmp(a, b));
+			const len = entries.length;
+			if (len > 0) {
+				// Deduplicate adjacent equal keys, keeping the last entry
+				let write = 0;
+				for (let i = 1; i < len; i++) {
+					if (cmp(entries[write][0], entries[i][0]) === 0)
+						entries[write] = entries[i];
+					else
+						entries[++write] = entries[i];
 				}
-
-				this.#root = root;
-				this.#size = length;
+				const count = write + 1;
+				this.#root = buildBalanced(entries, 0, count - 1);
+				this.#size = count;
 			}
 		}
 	}
 
-	set(key: K, value: V) {
-		const newNode: Node<K, V> = { key, value };
-		const cmpFn = this.#cmpFn;
-
-		let curNode = this.#root;
-		if (curNode == null) {
-			this.#root = newNode;
-			this.#size++;
-			return;
+	set(key: K, value: V): this {
+		const root = this.#root;
+		if (root === null) {
+			this.#root = { key, value, height: 1, left: null, right: null };
+			this.#size = 1;
+			return this;
 		}
 
-		while (true) {
-			const cmp = cmpFn(key, curNode.key);
-			if (cmp === 0) { // Key already exists, update value
-				curNode.value = value;
-				return;
-			} else if (cmp < 0) { // Go left
-				const left: Node<K, V> | nul = curNode.left;
-				if (left == null) {
-					curNode.left = newNode;
-					this.#size++;
-					return;
-				}
-				curNode = left;
-			} else { // Go right
-				const right: Node<K, V> | nul = curNode.right;
-				if (right == null) {
-					curNode.right = newNode;
-					this.#size++;
-					return;
-				}
-				curNode = right;
+		const cmpFn = this.#cmpFn;
+		const path: Node<K, V>[] = [];
+		let cur: Node<K, V> | null = root;
+
+		while (cur !== null) {
+			const cmp = cmpFn(key, cur.key);
+			if (cmp === 0) {
+				cur.value = value;
+				return this;
 			}
+			path.push(cur);
+			if (cmp < 0) {
+				if (cur.left === null) {
+					cur.left = { key, value, height: 1, left: null, right: null };
+					break;
+				}
+				cur = cur.left;
+			} else {
+				if (cur.right === null) {
+					cur.right = { key, value, height: 1, left: null, right: null };
+					break;
+				}
+				cur = cur.right;
+			}
+		}
+
+		this.#size++;
+		this.#rebalancePath(path);
+
+		return this;
+	}
+
+	#rebalancePath(path: Node<K, V>[]) {
+		for (let i = path.length - 1; i >= 0; i--) {
+			const node = path[i];
+			const oldHeight = node.height;
+			const updated = rebalance(node);
+			if (i === 0) {
+				this.#root = updated;
+			} else {
+				const parent = path[i - 1];
+				if (parent.left === node)
+					parent.left = updated;
+				else
+					parent.right = updated;
+			}
+			if (updated.height === oldHeight && updated === node)
+				break;
 		}
 	}
 
 	get(key: K): V | null {
 		const cmpFn = this.#cmpFn;
-		let curNode = this.#root;
+		let cur = this.#root;
 
-		while (curNode != null) {
-			const cmp = cmpFn(key, curNode.key);
+		while (cur !== null) {
+			const cmp = cmpFn(key, cur.key);
 			if (cmp === 0)
-				return curNode.value;
-			else if (cmp < 0)
-				curNode = curNode.left;
-			else
-				curNode = curNode.right;
+				return cur.value;
+			cur = cmp < 0 ? cur.left : cur.right;
 		}
 
 		return null;
@@ -131,16 +183,13 @@ export default class TreeMap<K, V> extends Null implements NettleWeb.TreeMap<K, 
 
 	has(key: K): boolean {
 		const cmpFn = this.#cmpFn;
-		let curNode = this.#root;
+		let cur = this.#root;
 
-		while (curNode != null) {
-			const cmp = cmpFn(key, curNode.key);
+		while (cur !== null) {
+			const cmp = cmpFn(key, cur.key);
 			if (cmp === 0)
 				return true;
-			else if (cmp < 0)
-				curNode = curNode.left;
-			else
-				curNode = curNode.right;
+			cur = cmp < 0 ? cur.left : cur.right;
 		}
 
 		return false;
@@ -148,97 +197,74 @@ export default class TreeMap<K, V> extends Null implements NettleWeb.TreeMap<K, 
 
 	delete(key: K): boolean {
 		const cmpFn = this.#cmpFn;
-		let curNode = this.#root;
-		let parent: any = null;
+		const path: Node<K, V>[] = [];
+		let cur = this.#root;
 
-		// Find the node to delete and its parent
-		while (curNode != null) {
-			const cmp = cmpFn(key, curNode.key);
-			if (cmp === 0) {
-				break; // Found the node
-			}
-			parent = curNode;
-
-			if (cmp < 0)
-				curNode = curNode.left;
-			else
-				curNode = curNode.right;
+		while (cur !== null) {
+			const cmp = cmpFn(key, cur.key);
+			if (cmp === 0)
+				break;
+			path.push(cur);
+			cur = cmp < 0 ? cur.left : cur.right;
 		}
 
-		if (curNode == null) // Key not found
+		if (cur === null)
 			return false;
 
 		this.#size--;
-		const { left, right } = curNode;
 
-		if (left == null && right == null) { // Node has no children (leaf node)
-			if (curNode === this.#root) {
-				this.#root = null;
-			} else if (parent.left === curNode) {
-				parent.left = null;
-			} else {
-				parent.right = null;
+		if (cur.left !== null && cur.right !== null) {
+			// Replace with inorder successor (leftmost node in right subtree)
+			path.push(cur);
+			let succ = cur.right;
+			while (succ.left !== null) {
+				path.push(succ);
+				succ = succ.left;
 			}
-		} else if (left == null) { // Only right child
-			if (curNode === this.#root) {
-				this.#root = right;
-			} else if (parent.left === curNode) {
-				parent.left = right;
-			} else {
-				parent.right = right;
-			}
-		} else if (right == null) { // Only left child
-			if (curNode === this.#root) {
-				this.#root = left;
-			} else if (parent.left === curNode) {
-				parent.left = left;
-			} else {
-				parent.right = left;
-			}
-		} else { // Node has two children
-			// Find the inorder successor (smallest node in the right subtree)
-			let successorParent = curNode;
-			let successor = right;
+			cur.key = succ.key;
+			cur.value = succ.value;
 
-			while (successor.left !== null) {
-				successorParent = successor;
-				successor = successor.left!; // unchecked
-			}
-
-			// Copy successor's data to the node to be deleted
-			curNode.key = successor.key;
-			curNode.value = successor.value;
-
-			// Delete the successor (which now has at most one child)
-			if (successorParent.left === successor) {
-				successorParent.left = successor.right;
+			const succParent = path[path.length - 1];
+			if (succParent.left === succ)
+				succParent.left = succ.right;
+			else
+				succParent.right = succ.right;
+		} else {
+			const replacement = cur.left !== null ? cur.left : cur.right;
+			if (path.length === 0) {
+				this.#root = replacement;
 			} else {
-				successorParent.right = successor.right;
+				const parent = path[path.length - 1];
+				if (parent.left === cur)
+					parent.left = replacement;
+				else
+					parent.right = replacement;
 			}
 		}
 
+		this.#rebalancePath(path);
 		return true;
 	}
 
-	clear() {
+	clear(): this {
 		this.#root = null;
 		this.#size = 0;
+		return this;
 	}
 
 	keys(): K[] {
 		const stack: Node<K, V>[] = [];
 		const keys: K[] = [];
-		let curNode = this.#root;
+		let cur = this.#root;
 
-		while (curNode != null || stack.length > 0) {
-			while (curNode != null) {
-				stack.push(curNode);
-				curNode = curNode.left;
+		while (cur !== null || stack.length > 0) {
+			while (cur !== null) {
+				stack.push(cur);
+				cur = cur.left;
 			}
-
-			curNode = stack.pop()!;
-			keys.push(curNode.key);
-			curNode = curNode.right;
+			cur = stack.pop()!;
+			keys.push(cur.key);
+			cur = cur.right;
 		}
 
 		return keys;
@@ -247,17 +273,16 @@ export default class TreeMap<K, V> extends Null implements NettleWeb.TreeMap<K, 
 	values(): V[] {
 		const stack: Node<K, V>[] = [];
 		const values: V[] = [];
-		let curNode = this.#root;
+		let cur = this.#root;
 
-		while (curNode != null || stack.length > 0) {
-			while (curNode != null) {
-				stack.push(curNode);
-				curNode = curNode.left;
+		while (cur !== null || stack.length > 0) {
+			while (cur !== null) {
+				stack.push(cur);
+				cur = cur.left;
 			}
-
-			curNode = stack.pop()!;
-			values.push(curNode.value);
-			curNode = curNode.right;
+			cur = stack.pop()!;
+			values.push(cur.value);
+			cur = cur.right;
 		}
 
 		return values;
@@ -266,41 +291,33 @@ export default class TreeMap<K, V> extends Null implements NettleWeb.TreeMap<K, 
 	entries(): [K, V][] {
 		const stack: Node<K, V>[] = [];
 		const entries: [K, V][] = [];
-		let curNode = this.#root;
+		let cur = this.#root;
 
-		while (curNode != null || stack.length > 0) {
-			while (curNode != null) {
-				stack.push(curNode);
-				curNode = curNode.left;
+		while (cur !== null || stack.length > 0) {
+			while (cur !== null) {
+				stack.push(cur);
+				cur = cur.left;
 			}
-
-			curNode = stack.pop()!;
-			entries.push([
-				curNode.key,
-				curNode.value
-			]);
-			curNode = curNode.right;
+			cur = stack.pop()!;
+			entries.push([cur.key, cur.value]);
+			cur = cur.right;
 		}
 
 		return entries;
 	}
 
-	*[Symbol.iterator](): IterableIterator<[K, V]> {
+	*[symIterator](): IterableIterator<[K, V]> {
 		const stack: Node<K, V>[] = [];
-		let curNode = this.#root;
+		let cur = this.#root;
 
-		while (curNode != null || stack.length > 0) {
-			while (curNode != null) {
-				stack.push(curNode);
-				curNode = curNode.left;
+		while (cur !== null || stack.length > 0) {
+			while (cur !== null) {
+				stack.push(cur);
+				cur = cur.left;
 			}
-
-			curNode = stack.pop()!;
-			yield [
-				curNode.key,
-				curNode.value
-			];
-			curNode = curNode.right;
+			cur = stack.pop()!;
+			yield [cur.key, cur.value];
+			cur = cur.right;
 		}
 	}
 }
