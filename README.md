@@ -1,5 +1,5 @@
 # NettleWeb Core
-The core JavaScript support framework used by NettleWeb projects, offering more coders and utils beyond the JavaScript. Implemented in pure JavaScript without dependencies or platform specific APIs, designed to be fast and lightweight.
+The core JavaScript support framework used by NettleWeb projects, offering more coders and utils beyond the JavaScript standard library. Implemented in pure JavaScript without dependencies or platform specific APIs, designed to be fast and lightweight.
 
 This library also offers intrinsics for built-in objects, declared in `types/intrinsics.d.ts`, by caching and freezing certain critical objects and functions. They are provided to reduce bundle size and prevent user code from suffering stability issues after the global scope being overriden by poorly written scripts.
 
