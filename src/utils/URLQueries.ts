@@ -9,12 +9,16 @@ export default class URLQueries extends StringMap implements NettleWeb.URLQuerie
 				init = init.slice(1);
 
 			const entries = getEntries(this);
-			for (const e of init.split("&")) {
-				const sep = e.indexOf("=");
-				if (sep > 0)
-					entries[decodeURIComponent(e.slice(0, sep))] = decodeURIComponent(e.slice(sep + 1));
-				else
-					entries[decodeURIComponent(e)] = "";
+			if (init.length > 0) {
+				for (const e of init.split("&")) {
+					if (e.length === 0)
+						continue;
+					const sep = e.indexOf("=");
+					if (sep >= 0)
+						entries[decodeURIComponent(e.slice(0, sep))] = decodeURIComponent(e.slice(sep + 1));
+					else
+						entries[decodeURIComponent(e)] = "";
+				}
 			}
 		} else super(init);
 	}

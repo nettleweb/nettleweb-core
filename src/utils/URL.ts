@@ -49,7 +49,19 @@ export default class URL extends Null implements NettleWeb.URL {
 			if (host_port.length < 1)
 				throw new Error("Invalid URL: Missing host");
 
-			if ((pos_start = host_port.indexOf(":")) > 0) {
+			if (host_port[0] === "[") {
+				const endBracket = host_port.indexOf("]");
+				if (endBracket < 0)
+					throw new Error("Invalid URL: Unterminated IPv6 host");
+				if (host_port[endBracket + 1] === ":") {
+					this.host = host_port.slice(0, endBracket + 1);
+					this.port = host_port.slice(endBracket + 2);
+				} else if (endBracket + 1 === host_port.length) {
+					this.host = host_port;
+				} else {
+					throw new Error("Invalid URL: Invalid IPv6 host");
+				}
+			} else if ((pos_start = host_port.indexOf(":")) > 0) {
 				this.host = host_port.slice(0, pos_start);
 				this.port = host_port.slice(pos_start + 1);
 			} else this.host = host_port;

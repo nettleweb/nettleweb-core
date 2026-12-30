@@ -1,4 +1,4 @@
-import { getProps, objEntries, objValues } from "../misc/intrinsics.js";
+import { getProps, objEntries, objValues, symIterator } from "../misc/intrinsics.js";
 import Null from "../misc/Null.js";
 
 export let getEntries: (obj: StringMap) => Record<string, string>;
@@ -18,7 +18,7 @@ export default class StringMap extends Null implements NettleWeb.StringMap {
 		super();
 		const entries = { __proto__: null } as any;
 		if (init != null) {
-			if (Symbol.iterator in init) {
+			if (symIterator in init) {
 				for (const [k, v] of init)
 					entries[k] = v;
 			} else if (typeof init.entries === "function") {
@@ -40,14 +40,17 @@ export default class StringMap extends Null implements NettleWeb.StringMap {
 		return this.#entries[key] ?? null;
 	}
 
-	set(key: string, value: string): void {
+	set(key: string, value: string): this {
 		this.#entries[key] = value;
+		return this;
 	}
 
-	clear(): void {
+	clear(): this {
 		const entries = this.#entries;
 		for (const k of getProps(entries))
 			delete entries[k];
+
+		return this;
 	}
 
 	delete(key: string): boolean {
@@ -71,7 +74,7 @@ export default class StringMap extends Null implements NettleWeb.StringMap {
 		return objEntries(this.#entries);
 	}
 
-	[Symbol.iterator](): IterableIterator<[string, string]> {
+	[symIterator](): IterableIterator<[string, string]> {
 		return objEntries(this.#entries).values();
 	}
 }

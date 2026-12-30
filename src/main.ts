@@ -1,4 +1,4 @@
-import { Error, getProps, global, symToString } from "./misc/intrinsics.js";
+import { Error, getOwnPropertyDescriptor, getProps, global, symToString } from "./misc/intrinsics.js";
 import { defProp, defPropEnum, defPropEnumConfig } from "./misc/objutil.js";
 import module from "./module.js";
 
@@ -11,6 +11,11 @@ defProp(module, "loadModule", (name: string, obj: any) => {
 		throw new Error("Module has already been loaded: " + name);
 
 	const keys = getProps(obj);
+	for (const k of keys) {
+		const desc = getOwnPropertyDescriptor(module, k);
+		if (desc != null && !desc.configurable)
+			throw new Error("Cannot overwrite built-in member: " + k);
+	}
 	for (const k of keys)
 		defPropEnumConfig(module, k, obj[k]);
 

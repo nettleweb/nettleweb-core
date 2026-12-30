@@ -37,8 +37,9 @@ export function normalize(path: string): string {
 function join(...parts: string[]): string {
 	let path: string = "";
 	for (const p of parts) {
-		if (p !== "" && p !== "/")
-			path += "/" + simplify(p);
+		const s = simplify(p);
+		if (s !== "")
+			path += "/" + s;
 	}
 	return path;
 }

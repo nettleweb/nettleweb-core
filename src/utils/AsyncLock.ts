@@ -1,30 +1,30 @@
 import Null from "../misc/Null.js";
 
 export default class AsyncLock extends Null implements NettleWeb.AsyncLock {
-	#v0: boolean = false;
-	#g0: Function[] = [];
+	#locked: boolean = false;
+	#callbacks: Function[] = [];
 
-	get locked(): boolean { return this.#v0; }
+	get locked(): boolean { return this.#locked; }
 
-	then(p0: any): any {
-		if (typeof p0 === "function") {
-			if (this.#v0)
-				this.#g0.push(p0);
+	then(cb: any): any {
+		if (typeof cb === "function") {
+			if (this.#locked)
+				this.#callbacks.push(cb);
 			else
-				p0();
+				cb();
 		}
 	}
 
 	lock() {
-		this.#v0 = true;
+		this.#locked = true;
 	}
 
 	unlock() {
-		const cbs = this.#g0;
+		const cbs = this.#callbacks;
+		this.#callbacks = [];
+		this.#locked = false;
+
 		for (const cb of cbs)
 			cb();
-
-		cbs.length = 0;
-		this.#v0 = false;
 	}
 }

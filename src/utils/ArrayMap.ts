@@ -1,4 +1,4 @@
-import { Array } from "../misc/intrinsics.js";
+import { Array, symIterator } from "../misc/intrinsics.js";
 import Null from "../misc/Null.js";
 
 export default class ArrayMap<K, V> extends Null implements NettleWeb.ArrayMap<K, V> {
@@ -12,7 +12,7 @@ export default class ArrayMap<K, V> extends Null implements NettleWeb.ArrayMap<K
 		super();
 		const entries: [K, V][] = [];
 		if (init != null) {
-			for (const [k, v] of (Symbol.iterator in init ? init : init.entries()))
+			for (const [k, v] of (symIterator in init ? init : init.entries()))
 				entries.push([k, v]);
 		}
 		this.#entries = entries;
@@ -34,19 +34,21 @@ export default class ArrayMap<K, V> extends Null implements NettleWeb.ArrayMap<K
 		return null;
 	}
 
-	set(key: K, value: V) {
+	set(key: K, value: V): this {
 		const entries = this.#entries;
 		for (const e of entries) {
 			if (e[0] === key) {
 				e[1] = value;
-				return;
+				return this;
 			}
 		}
 		entries.push([key, value]);
+		return this;
 	}
 
-	clear() {
+	clear(): this {
 		this.#entries.length = 0;
+		return this;
 	}
 
 	delete(key: K): boolean {
@@ -66,7 +68,7 @@ export default class ArrayMap<K, V> extends Null implements NettleWeb.ArrayMap<K
 	keys(): K[] {
 		const entries = this.#entries;
 		const length = entries.length;
-		const result = new Array(length);
+		const result = new Array<K>(length);
 
 		for (let i = 0; i < length; i++)
 			result[i] = entries[i][0];
@@ -77,7 +79,7 @@ export default class ArrayMap<K, V> extends Null implements NettleWeb.ArrayMap<K
 	values(): V[] {
 		const entries = this.#entries;
 		const length = entries.length;
-		const result = new Array(length);
+		const result = new Array<V>(length);
 
 		for (let i = 0; i < length; i++)
 			result[i] = entries[i][1];
@@ -86,10 +88,20 @@ export default class ArrayMap<K, V> extends Null implements NettleWeb.ArrayMap<K
 	}
 
 	entries(): [K, V][] {
-		return [...this.#entries];
+		const entries = this.#entries;
+		const length = entries.length;
+		const result = new Array<[K, V]>(length);
+
+		// create deep copy
+		for (let i = 0; i < length; i++) {
+			const e = entries[i];
+			result[i] = [e[0], e[1]];
+		}
+
+		return result;
 	}
 
-	[Symbol.iterator](): IterableIterator<[K, V]> {
+	[symIterator](): IterableIterator<[K, V]> {
 		return this.#entries.values();
 	}
 }
