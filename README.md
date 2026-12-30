@@ -33,4 +33,4 @@ const str = Base32.encode(buf);
 Note: For more detailed usage information, please refer to the type declarations in `types/types.d.ts`. This library does not perform strict type checking for providing better performance, so it is important to pass the correct values to each API in order to avoid unexpected results.
 
 ## License
-This repository is licensed under the [MITNC-1.0 License](https://git.unbioctium.com/mirror/mitnc). You are free to modify or redistribute this project under the terms stated in `LICENSE.md`.
+This repository is licensed under the [MITNC-1.1 License](https://git.unbioctium.com/mirror/mitnc). You are free to modify or redistribute this project under the terms stated in `LICENSE.md`.

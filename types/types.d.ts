@@ -1,4 +1,4 @@
-/*! NettleWeb Core API Declarations | MITNC-1.0 License !*/
+/*! NettleWeb Core API Declarations | MITNC-1.1 License !*/
 /// <reference lib="es2015" />
 
 declare global {
